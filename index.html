@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能语音记账</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/recharts@2.10.3/umd/Recharts.min.js"></script>
+    <style>
+        * {
+            font-family: 'Poppins', 'Noto Sans SC', sans-serif;
+        }
+        
+        @keyframes pulse-ring {
+            0% {
+                transform: scale(0.8);
+                opacity: 0.8;
+            }
+            100% {
+                transform: scale(1.5);
+                opacity: 0;
+            }
+        }
+        
+        .recording-pulse::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            border: 4px solid #10B981;
+            animation: pulse-ring 1.5s ease-out infinite;
+        }
+        
+        .page {
+            display: none;
+        }
+        
+        .page.active {
+            display: flex;
+        }
+        
+        .nav-item.active {
+            color: #10B981;
+            background-color: rgba(16, 185, 129, 0.1);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div id="app" class="max-w-md mx-auto bg-white min-h-screen shadow-lg flex flex-col">
+        <!-- Header -->
+        <header class="bg-gradient-to-r from-emerald-500 to-teal-600 text-white p-6">
+            <h1 class="text-2xl font-bold flex items-center gap-2">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                </svg>
+                智能语音记账
+            </h1>
+        </header>
+
+        <!-- Main Content -->
+        <main class="flex-1 overflow-y-auto pb-20">
+            <!-- Voice Page -->
+            <div id="voice-page" class="page active flex flex-col p-6 gap-6">
+                <div class="text-center">
+                    <p class="text-gray-600 mb-2">点击下方按钮开始语音记账</p>
+                    <p class="text-sm text-gray-400">例如："今天吃饭花了50元"</p>
+                </div>
+
+                <!-- Record Button -->
+                <div class="flex justify-center my-6">
+                    <button id="record-btn" class="relative w-32 h-32 rounded-full bg-emerald-500 text-white shadow-lg hover:bg-emerald-600 transition-all hover:scale-105 active:scale-95 flex items-center justify-center">
+                        <svg id="mic-icon" class="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 11-6 0 3 3 0 016 0zM5.364 7.636a9 9 0 1112.728 0M12 3v.01"></path>
+                        </svg>
+                        <svg id="stop-icon" class="w-12 h-12 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 10a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z"></path>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Recording Status -->
+                <div id="recording-status" class="text-center hidden">
+                    <p class="text-emerald-600 font-medium animate-pulse">正在录音中...</p>
+                </div>
+
+                <!-- Recognition Result -->
+                <div id="result-card" class="bg-gray-50 rounded-2xl p-6 hidden">
+                    <h3 class="font-semibold text-gray-800 mb-3 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                        识别结果
+                    </h3>
+                    <p id="recognized-text" class="text-gray-700 mb-4"></p>
+                </div>
+
+                <!-- Parsed Info -->
+                <div id="parsed-info" class="bg-white border-2 border-emerald-100 rounded-2xl p-6 hidden">
+                    <h3 class="font-semibold text-gray-800 mb-4 flex items-center gap-2">
+                        <svg class="w-5 h-5 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path>
+                        </svg>
+                        记账信息
+                    </h3>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm text-gray-500 mb-1">金额</label>
+                            <input type="number" id="amount-input" step="0.01" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all" placeholder="输入金额">
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm text-gray-500 mb-1">类型</label>
+                            <div class="flex gap-3">
+                                <button id="type-expense" class="flex-1 py-3 px-4 rounded-xl border-2 border-red-200 text-red-600 font-medium transition-all hover:bg-red-50 active-type" data-type="expense">支出</button>
+                                <button id="type-income" class="flex-1 py-3 px-4 rounded-xl border-2 border-emerald-200 text-emerald-600 font-medium transition-all hover:bg-emerald-50" data-type="income">收入</button>
+                            </div>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm text-gray-500 mb-1">分类</label>
+                            <select id="category-select" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all bg-white">
+                            </select>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm text-gray-500 mb-1">备注</label>
+                            <input type="text" id="description-input" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all" placeholder="添加备注">
+                        </div>
+                        
+                        <button id="save-btn" class="w-full py-4 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transition-all hover:scale-[1.02] active:scale-[0.98]">
+                            保存记录
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Records Page -->
+            <div id="records-page" class="page flex flex-col">
+                <!-- Filter Tabs -->
+                <div class="flex border-b border-gray-100 bg-white sticky top-0 z-10">
+                    <button class="filter-tab flex-1 py-4 text-center font-medium text-gray-800 border-b-2 border-emerald-500" data-filter="all">全部</button>
+                    <button class="filter-tab flex-1 py-4 text-center font-medium text-gray-400 border-b-2 border-transparent hover:text-gray-600" data-filter="expense">支出</button>
+                    <button class="filter-tab flex-1 py-4 text-center font-medium text-gray-400 border-b-2 border-transparent hover:text-gray-600" data-filter="income">收入</button>
+                </div>
+
+                <!-- Records List -->
+                <div id="records-list" class="flex-1 p-4 space-y-3">
+                </div>
+
+                <!-- Empty State -->
+                <div id="empty-records" class="flex-1 flex flex-col items-center justify-center p-8 text-gray-400">
+                    <svg class="w-24 h-24 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                    </svg>
+                    <p class="text-lg">暂无记录</p>
+                    <p class="text-sm">快去语音记账吧~</p>
+                </div>
+            </div>
+
+            <!-- Stats Page -->
+            <div id="stats-page" class="page flex flex-col p-4 gap-4">
+                <!-- Overview Cards -->
+                <div class="grid grid-cols-3 gap-3">
+                    <div class="bg-gradient-to-br from-emerald-50 to-emerald-100 rounded-2xl p-4 text-center">
+                        <p class="text-xs text-emerald-600 mb-1">收入</p>
+                        <p id="total-income" class="text-xl font-bold text-emerald-700">¥0</p>
+                    </div>
+                    <div class="bg-gradient-to-br from-red-50 to-red-100 rounded-2xl p-4 text-center">
+                        <p class="text-xs text-red-600 mb-1">支出</p>
+                        <p id="total-expense" class="text-xl font-bold text-red-700">¥0</p>
+                    </div>
+                    <div class="bg-gradient-to-br from-blue-50 to-blue-100 rounded-2xl p-4 text-center">
+                        <p class="text-xs text-blue-600 mb-1">结余</p>
+                        <p id="total-balance" class="text-xl font-bold text-blue-700">¥0</p>
+                    </div>
+                </div>
+
+                <!-- Month Selector -->
+                <div class="flex items-center justify-between bg-white rounded-2xl p-4 shadow-sm">
+                    <button id="prev-month" class="p-2 hover:bg-gray-100 rounded-full transition-all">
+                        <svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path>
+                        </svg>
+                    </button>
+                    <span id="current-month" class="font-semibold text-gray-800"></span>
+                    <button id="next-month" class="p-2 hover:bg-gray-100 rounded-full transition-all">
+                        <svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Pie Chart -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm">
+                    <h3 class="font-semibold text-gray-800 mb-4">支出分类</h3>
+                    <div id="pie-chart" class="h-64"></div>
+                </div>
+
+                <!-- Line Chart -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm">
+                    <h3 class="font-semibold text-gray-800 mb-4">每日趋势</h3>
+                    <div id="line-chart" class="h-64"></div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Bottom Navigation -->
+        <nav class="fixed bottom-0 left-1/2 transform -translate-x-1/2 w-full max-w-md bg-white border-t border-gray-100 shadow-lg">
+            <div class="flex justify-around py-2">
+                <button class="nav-item active flex flex-col items-center py-2 px-4 rounded-xl transition-all" data-page="voice">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 11-6 0 3 3 0 016 0zM5.364 7.636a9 9 0 1112.728 0M12 3v.01"></path>
+                    </svg>
+                    <span class="text-xs mt-1">语音</span>
+                </button>
+                <button class="nav-item flex flex-col items-center py-2 px-4 rounded-xl transition-all text-gray-500" data-page="records">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path>
+                    </svg>
+                    <span class="text-xs mt-1">记录</span>
+                </button>
+                <button class="nav-item flex flex-col items-center py-2 px-4 rounded-xl transition-all text-gray-500" data-page="stats">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2v-6a2 2 0 002-2h2.586a1 1 0 01.707-.293l6.414-6.414a1 1 0 01.293.707V17a2 2 0 01-2 2z"></path>
+                    </svg>
+                    <span class="text-xs mt-1">统计</span>
+                </button>
+            </div>
+        </nav>
+
+        <!-- Edit Modal -->
+        <div id="edit-modal" class="fixed inset-0 bg-black/50 flex items-end justify-center z-50 hidden">
+            <div class="bg-white w-full max-w-md rounded-t-3xl p-6 transform translate-y-full transition-transform">
+                <div class="w-12 h-1 bg-gray-300 rounded-full mx-auto mb-6"></div>
+                <h3 class="font-bold text-xl text-gray-800 mb-6">编辑记录</h3>
+                
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm text-gray-500 mb-1">金额</label>
+                        <input type="number" id="edit-amount" step="0.01" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm text-gray-500 mb-1">类型</label>
+                        <div class="flex gap-3">
+                            <button id="edit-type-expense" class="flex-1 py-3 px-4 rounded-xl border-2 border-red-200 text-red-600 font-medium transition-all hover:bg-red-50" data-type="expense">支出</button>
+                            <button id="edit-type-income" class="flex-1 py-3 px-4 rounded-xl border-2 border-emerald-200 text-emerald-600 font-medium transition-all hover:bg-emerald-50" data-type="income">收入</button>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm text-gray-500 mb-1">分类</label>
+                        <select id="edit-category" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all bg-white">
+                        </select>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm text-gray-500 mb-1">备注</label>
+                        <input type="text" id="edit-description" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition-all">
+                    </div>
+                    
+                    <div class="flex gap-3 pt-4">
+                        <button id="cancel-edit" class="flex-1 py-4 border-2 border-gray-200 text-gray-600 font-semibold rounded-xl hover:bg-gray-50 transition-all">取消</button>
+                        <button id="save-edit" class="flex-1 py-4 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-semibold rounded-xl hover:shadow-lg transition-all">保存</button>
+                    </div>
+                    
+                    <button id="delete-record" class="w-full py-4 text-red-500 font-medium hover:bg-red-50 rounded-xl transition-all">删除记录</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
